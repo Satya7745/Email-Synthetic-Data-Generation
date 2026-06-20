@@ -1,0 +1,112 @@
+# =============================================================================
+# Synthetic Email Generator — configuration
+# =============================================================================
+# Every stage of the pipeline reads from this file. Defaults are tuned to run
+# fully offline (no API keys, no GPU) using the template/grammar engine.
+# -----------------------------------------------------------------------------
+
+seed: 1337                      # master RNG seed for reproducibility
+
+paths:
+  samples_dir: "Email Samples"  # folder with the source .eml files
+  out_dir: "output"             # all artifacts are written here
+
+# ------------------------------------------------------------------ ingestion
+ingest:
+  # Map sample filenames (or prefixes) to a class label. Files whose name starts
+  # with one of these keys are labeled accordingly. Anything unmatched is skipped
+  # with a warning so you can fix the label.
+  label_map:
+    Phish: phish
+    Spam: spam
+    img: spam            # img*.eml are promotional ("flash sale", "you won") -> spam
+    FullEmailMessage: legit
+  classes: [phish, spam, legit]
+
+# --------------------------------------------------------------- de-identify
+sanitize:
+  # Fraction of sanitized samples held out ONLY for the privacy/similarity gate
+  # (never used to seed generation). 0.0 disables the hold-out split.
+  holdout_fraction: 0.30
+  redact_token: "[REDACTED]"
+  use_spacy_ner: false          # set true if spaCy + en_core_web_sm are installed
+
+# ------------------------------------------------------------------ generate
+generate:
+  # How many candidates to OVER-generate per class before filtering. The pipeline
+  # needs `target_per_class` survivors, so over-generate to absorb rejections.
+  oversample_factor: 3.0
+  target_per_class: 100
+  engine: "template"            # "template" (offline) | "llm" | "hybrid"
+  max_attempts_multiplier: 6    # safety cap on regeneration attempts
+
+# Optional LLM enrichment. Only used when engine is "llm" or "hybrid".
+llm:
+  provider: "openai"            # "openai" | "azure" | "ollama"
+  model: "gpt-4o-mini"
+  temperature: 0.9
+  max_tokens: 600
+  # For azure: also set deployment + endpoint via env vars (see src/generators/llm_gen.py)
+  # API keys are read from environment variables, never stored here.
+
+# ------------------------------------------------------------- adversarial
+adversarial:
+  # Inject HARD examples whose surface style contradicts their true label:
+  #   * phishing that READS like ordinary, friendly business mail (evasive)
+  #   * legit that READS like spam or phishing (false-positive bait)
+  # They keep their TRUE label so a detector learns not to trust surface cues.
+  # Privacy is still enforced; the consistency/heuristic gates are relaxed for
+  # these (the whole point is that they fool a naive classifier).
+  enabled: true
+  fraction:                     # share of each class that should be hard examples
+    phish: 0.25
+    spam:  0.10
+    legit: 0.25
+  relax_gates: true
+
+# ---------------------------------------------------------------------- style
+style:
+  # Sprinkle MILD strong-language into a fraction of emails for lexical variety,
+  # so a downstream classifier does NOT learn the naive rule "profanity = spam".
+  # Applied to every class (legit included) at the per-class probability below;
+  # injection happens before all filters, so the gates still see the final text.
+  profanity:
+    enabled: true
+    rate:                       # probability an email of this class gets spiced
+      phish: 0.25
+      spam:  0.45
+      legit: 0.15
+    max_per_email: 2
+    spice_subject_rate: 0.15    # extra chance to also spice spam/phish subjects
+    # Curated MILD wordlist — extend it yourself if you need stronger terms.
+    words: [damn, hell, crap, freaking, bloody, screwed, pissed, lousy, "rip-off",
+            crappy, heck, darn, bummer, "no BS", "what the heck"]
+
+# ------------------------------------------------------------------- filters
+privacy:
+  # Leakage gate: reject only VERBATIM / near-verbatim reuse of original wording,
+  # NOT mere topical similarity (we want synthetic spam that resembles real spam).
+  word_ngram: 5                 # word n-gram size for containment
+  word_containment_max: 0.18    # max fraction of candidate n-grams found in an original
+  char_ngram: 8
+  char_jaccard_max: 0.50
+
+classifier:
+  # A candidate must be classified as its intended label with at least this
+  # probability, else it is rejected (self-consistency gate).
+  min_confidence: 0.55
+  test_size: 0.2
+
+heuristics:
+  # Expected spamminess bands per class (0..1). Candidates outside the band are
+  # down-weighted (not hard-rejected unless extreme).
+  bands:
+    phish: [0.30, 1.00]
+    spam:  [0.30, 1.00]
+    legit: [0.00, 0.45]
+
+# ------------------------------------------------------------------- assemble
+assemble:
+  formats: [jsonl, csv]         # also: "eml" to emit individual .eml files
+  write_eml: true
+  watermark_header: "X-Synthetic-Email"   # every output is clearly marked synthetic

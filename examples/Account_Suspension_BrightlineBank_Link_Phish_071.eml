@@ -1,0 +1,28 @@
+X-Synthetic-Email: true; generator=synthetic-email-generator
+X-Synthetic-Class: phish
+X-Synthetic-Intent: account_suspension
+From: Brightline Bank <no-reply@brightlineabnk.info>
+To: user5795@example.com
+Subject: Unusual sign-in detected on your Brightline Bank account
+Date: Fri, 19 Jun 2026 18:21:35 +0530
+Message-ID: <178187349589.24912.5015051792549554505@synthetic.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Hi Diego,
+
+We detected unusual activity on your Brightline Bank account and have limited=
+ access.
+
+Failure to verify by Feb 10, 2026 may result in permanent suspension.
+To restore full access, confirm your identity within 24 hours.
+This step helps us keep your account secure.
+
+Verify your account now: https://brightlinebank-portal-team.live/account/veri=
+fy?id=3Dn7IR1aoJ33
+
+Kind regards,
+Brightline Bank
+
+Brightline Bank Security Team. Do not reply to this message.

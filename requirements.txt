@@ -1,0 +1,10 @@
+# Core (required)
+numpy>=1.24
+scikit-learn>=1.3
+PyYAML>=6.0
+
+# Optional — only needed if you enable the LLM enrichment engine.
+# openai>=1.30          # OpenAI / Azure OpenAI
+# Optional — better PII detection (Named Entity Recognition).
+# spacy>=3.7
+#   after install:  python -m spacy download en_core_web_sm
